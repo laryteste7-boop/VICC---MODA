@@ -1,0 +1,47 @@
+
+name: Gerar APK VICC
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Android SDK
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Extrair projeto
+        run: |
+          mkdir extracted
+          unzip -q VICC-Android.zip -d extracted
+          FILE=$(find extracted -name settings.gradle -print -quit)
+          test -n "$FILE"
+          echo "PROJECT_DIR=$(dirname "$FILE")" >> $GITHUB_ENV
+
+      - name: Compilar APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VICC-APK
+          path: extracted/**/build/outputs/apk/debug/*.apk
